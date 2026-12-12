@@ -1,0 +1,6 @@
+# Built here; releases go on GitHub as downloads, not in the repository.
+build/
+dist/
+Void.app/
+*.dmg
+.DS_Store

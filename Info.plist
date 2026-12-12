@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Void</string>
+	<key>CFBundleExecutable</key>
+	<string>Void</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.desktoppet.void</string>
+	<key>CFBundleName</key>
+	<string>Void</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>12.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_voidshare._tcp</string>
+	</array>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Void looks at your upcoming events so it can warn you a few minutes before a meeting. Only used if you turn on Meeting Heads-up.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Void looks at your upcoming events so it can warn you a few minutes before a meeting. Only used if you turn on Meeting Heads-up.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Void moves new screenshots from your Desktop into its Pocket and puts them on your clipboard. Only used if you turn on Catch Screenshots.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Void finds other computers running Void on your Wi-Fi, so it can carry files to them. Nothing is sent unless you choose to send it, and nothing arrives unless you accept.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Void adds the reminders you give it ("in 20 min: stretch") to your Reminders list, so they reach your other devices too. Only if you turn on Also Add to Apple Reminders. Void never reads your other reminders.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Void adds the reminders you give it ("in 20 min: stretch") to your Reminders list, so they reach your other devices too. Only if you turn on Also Add to Apple Reminders. Void never reads your other reminders.</string>
+	<key>VoidReleases</key>
+	<string>Icceeyyyy/void-pet</string>
+</dict>
+</plist>
