@@ -306,6 +306,31 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSPo
     }()
     private var updateFailure: String?
     private let launchedAt = Date()
+    /// Translate: waiting for you to highlight something, and the monitors that notice.
+    private var translating = false
+    /// Counts up whenever Translate starts or closes, so a late answer from an older one is ignored.
+    private var translateRun = 0
+    private var translateMonitors: [Any] = []
+    private var translateDown = CGPoint.zero
+    private var translateTimeout: DispatchWorkItem?
+    /// Languages Apple's translation has downloaded here (looked up now and then, for the Settings card).
+    private var translateOnDevice: [String] = []
+    private lazy var translatePanel: TranslatePanel = {
+        let p = TranslatePanel()
+        p.model.onClose = { [weak self] in self?.closeTranslate() }
+        p.model.onReplace = { [weak self] t in
+            self?.closeTranslate()
+            Highlight.paste(t)
+        }
+        p.model.onCopy = { [weak self] t in
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.setString(t, forType: .string)
+            self?.closeTranslate()
+            if self?.hidden == false { self?.main.say("copied ✓", for: 2) }
+        }
+        return p
+    }()
     /// Halloween bats, December snow, New Year fireworks and a greeting on those days.
     private var seasonalOn = UserDefaults.standard.object(forKey: "seasonal") as? Bool ?? true
     /// Void's icon in the Dock, with the running dot. Off: only the menu bar icon.
@@ -412,6 +437,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSPo
         fullScreenShy = d.object(forKey: "fullScreenShy") == nil ? true : d.bool(forKey: "fullScreenShy")
         NoteBook.shared.reminders = appleReminders
         NoteBook.shared.syncToReminders = d.bool(forKey: "appleReminders") && appleReminders.authorized
+        refreshTranslateLanguages()
         hotKeys.onPress = { [weak self] a in self?.shortcutPressed(a) }
         applyShortcuts()
         healthEnabled = d.object(forKey: "health") == nil ? true : d.bool(forKey: "health")
@@ -717,13 +743,25 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSPo
         if let p = popover, p.isShown { p.performClose(nil); return }
         // The mouse-down on the icon already closed it (it closes on any click outside); don't reopen on the mouse-up.
         if CACurrentMediaTime() - popoverClosingAt < 0.3 { return }
+        showPopover()
+        // If macOS takes you to another Space as Void becomes active (the dashboard is open there), open it there.
+        afterSpaceChange { [weak self] in
+            guard let self, self.popover?.isShown != true else { return }
+            self.showPopover()
+        }
+    }
+
+    private func showPopover() {
         guard let button = statusItem.button else { return }
         let p = popover ?? makePopover()
         popover = p
         miniModel.refresh(force: true)
-        NSApp.activateCompat()
         p.appearance = NSApp.appearance
+        // Shown first, under the icon on the Space you're on (a full-screen app's too), then Void becomes the active
+        // app: with a window already here, macOS has no reason to move you to another Space.
         p.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        joinFullScreen(p)
+        NSApp.activateCompat()
         p.contentViewController?.view.window?.makeKey()
         tourHeard(.dashboardOpened)
         // If macOS ever leaves it off screen, show the full menu instead, so a click never does nothing.
@@ -746,6 +784,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSPo
         p.contentViewController = MiniDashboard.controller(miniModel) { [weak self] in self?.popover?.performClose(nil) }
         p.delegate = self
         return p
+    }
+
+    func popoverWillShow(_ notification: Notification) { (notification.object as? NSPopover).map(joinFullScreen) }
+
+    /// Over an app in full screen, macOS would put the popover on the desktop's Space, where you can't see it (and
+    /// Void would look as if it ignored the click): let it show on any Space, full-screen ones included.
+    private func joinFullScreen(_ p: NSPopover) {
+        p.contentViewController?.view.window?.collectionBehavior.formUnion([.canJoinAllSpaces, .fullScreenAuxiliary])
     }
 
     func popoverDidShow(_ notification: Notification) { if devBuild { popoverLog.append("shown") } }
@@ -776,7 +822,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSPo
         // rather than on the next slow check. The wait lets the full-screen animation finish.
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification] {
             nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self?.checkShy() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self?.checkShy(); self?.noteFullScreen() }
             }
         }
         nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -2001,6 +2047,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSPo
 
         if shyHidden { info(menu, "Talk… (not while Void hides)") } else { showShortcut(addItem(menu, "Talk…", #selector(talk)), .talk) }
         showShortcut(addItem(menu, "New Note…", #selector(newNote)), .note)
+        showShortcut(addItem(menu, "Translate…", #selector(startTranslate)), .translate)
         showShortcut(addItem(menu, "Summon Here", #selector(summon)), .summon)
         addItem(menu, main.isSleeping ? "Wake Up" : "Sleep", #selector(toggleSleep))
 
@@ -2391,6 +2438,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSPo
         case .dashboard:
             if dashboard.isOpen && dashboard.nsWindow?.isKeyWindow == true { dashboard.close() } else { openDashboard() }
         case .focus: if focusEnd != nil { stopFocusAction() } else { focus25() }
+        case .translate: startTranslate()
         }
     }
 
@@ -2666,6 +2714,143 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSPo
         return ProblemReport.text(f)
     }
 
+    // MARK: Translate
+
+    /// The Translate shortcut (or menu item): text already highlighted in the app in front is shown in English at once;
+    /// with nothing highlighted, it waits for the next highlight in any app. Pressing it again, Esc, or 30 seconds
+    /// without a highlight stops waiting.
+    @objc func startTranslate() {
+        if translating { closeTranslate(); return }
+        let m = translatePanel.model
+        m.styleID = style.id
+        guard Highlight.trusted else {
+            Highlight.askForTrust()
+            m.phase = .done(.failed(L("To read what you highlight, Void needs Accessibility: turn Void on in System Settings → Privacy & Security → Accessibility, then press the shortcut again. After Void is updated you may need to switch it off and on again.")))
+            translatePanel.show(near: NSEvent.mouseLocation)
+            addTranslateDismissMonitors()
+            return
+        }
+        closeTranslate()                                            // an earlier answer that's still showing
+        translating = true
+        let run = translateRun, at = NSEvent.mouseLocation
+        let voidInFront = NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier
+        switch Highlight.onPress(voidInFront ? .nothing : Highlight.selectedText(), voidInFront: voidInFront) {
+        case .translate(let t): translateNow(t, at: at)
+        case .wait: waitForHighlight()
+        case .copy:
+            m.phase = .working                                      // something on screen while Void copies
+            translatePanel.show(near: at)
+            Highlight.whenKeysUp { [weak self] in
+                guard let self, self.translating, self.translateRun == run else { return }
+                Highlight.copySelection { [weak self] t in
+                    guard let self, self.translating, self.translateRun == run else { return }
+                    if let t, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { self.translateNow(t, at: at) } else { self.waitForHighlight() }
+                }
+            }
+        }
+    }
+
+    /// Nothing highlighted yet: show the hint and wait for the next drag or double click in any app.
+    private func waitForHighlight() {
+        translatePanel.model.phase = .waiting
+        translatePanel.show(near: NSEvent.mouseLocation)
+        removeTranslateMonitors()
+        if let a = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown, handler: { [weak self] _ in self?.translateDown = NSEvent.mouseLocation }) {
+            translateMonitors.append(a)
+        }
+        if let b = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp, handler: { [weak self] e in self?.highlightEnded(clicks: e.clickCount) }) {
+            translateMonitors.append(b)
+        }
+        addTranslateEscape()
+        let stop = DispatchWorkItem { [weak self] in if self?.translating == true { self?.closeTranslate() } }
+        translateTimeout = stop
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: stop)
+    }
+
+    private func highlightEnded(clicks: Int) {
+        guard translating else { return }
+        let up = NSEvent.mouseLocation
+        guard Highlight.isHighlight(from: translateDown, to: up, clicks: clicks) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            guard let self, self.translating else { return }
+            let run = self.translateRun
+            switch Highlight.afterHighlight(Highlight.selectedText()) {
+            case .translate(let t): self.translateNow(t, at: up)
+            case .wait: break
+            case .copy:
+                Highlight.whenKeysUp {
+                    Highlight.copySelection { t in
+                        guard self.translating, self.translateRun == run else { return }
+                        if let t, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { self.translateNow(t, at: up) }   // else keep waiting
+                    }
+                }
+            }
+        }
+    }
+
+    /// Shows `raw` in English beside `point`. Also used by tests (with text, no highlighting).
+    func translateNow(_ raw: String, at point: CGPoint) {
+        translating = false
+        removeTranslateMonitors()
+        translateTimeout?.cancel()
+        let text = TranslateText.clean(raw)
+        guard !text.isEmpty else { return }
+        let m = translatePanel.model
+        m.styleID = style.id
+        m.phase = .working
+        translatePanel.show(near: point)
+        let run = translateRun
+        Translator.translate(text, into: TranslateTarget.saved()) { [weak self] out in
+            guard let self, self.translateRun == run else { return }     // closed, or Translate started again
+            m.phase = .done(out)
+            self.translatePanel.refit()
+            self.addTranslateDismissMonitors()
+            if self.devBuild {
+                if case .translated(_, let from, let by, let into) = out { print("   translated from \(from ?? "?") into \(into ?? "en") by \(by.rawValue)") } else { print("   translate: \(out)") }
+                fflush(stdout)
+            }
+        }
+    }
+
+    /// Esc closes the panel, in any app.
+    private func addTranslateEscape() {
+        if let k = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] e in if e.keyCode == 53 { self?.closeTranslate() } }) {
+            translateMonitors.append(k)
+        }
+        if let l = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] e in
+            if e.keyCode == 53, self?.translatePanel.isVisible == true { self?.closeTranslate(); return nil }
+            return e
+        }) { translateMonitors.append(l) }
+    }
+
+    /// Once there's an answer: Esc, or a click anywhere outside the panel, puts it away.
+    private func addTranslateDismissMonitors() {
+        removeTranslateMonitors()
+        if let c = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown, handler: { [weak self] _ in self?.closeTranslate() }) {
+            translateMonitors.append(c)
+        }
+        addTranslateEscape()
+    }
+
+    private func removeTranslateMonitors() {
+        translateMonitors.forEach(NSEvent.removeMonitor)
+        translateMonitors = []
+    }
+
+    func closeTranslate() {
+        translating = false
+        translateRun += 1
+        removeTranslateMonitors()
+        translateTimeout?.cancel()
+        translatePanel.orderOut(nil)
+    }
+
+    func dashOpenAccessibility() { Highlight.askForTrust(); Highlight.openSettings() }
+
+    private func refreshTranslateLanguages() {
+        Task { @MainActor [weak self] in self?.translateOnDevice = await Translator.onDeviceLanguages() }
+    }
+
     // MARK: Waves and notes
 
     /// A submenu of the Voids nearby, each running `action`.
@@ -2825,10 +3010,51 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSPo
 
     @objc func openDashboard() { dashboard.show() }
 
-    /// Opening Void.app again while it runs brings up the dashboard.
+    /// Opening Void.app again while it runs (clicking it in the Dock) brings up the dashboard. From an app in full
+    /// screen, macOS takes you to the desktop as Void becomes the active app: the dashboard opens once you're there,
+    /// not on the full-screen app on the way out. Elsewhere it opens at once (and follows you if the Space changes).
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        openDashboard()
+        if devBuild { print("   reopen: came from full screen=\(frontFullScreen)"); fflush(stdout) }
+        if frontFullScreen {
+            var shown = false
+            afterSpaceChange { [weak self] in shown = true; self?.openDashboard() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in if !shown { self?.openDashboard() } }
+        } else {
+            openDashboard()
+            afterSpaceChange { [weak self] in self?.dashboard.show() }
+        }
         return false
+    }
+
+    /// The app in front (other than Void) fills a screen: native full screen, say. Kept up to date shortly after each
+    /// switch of app or Space; Void itself in front counts as not.
+    private var frontFullScreen = false
+
+    private func noteFullScreen() {
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              front.processIdentifier != ProcessInfo.processInfo.processIdentifier else { frontFullScreen = false; return }
+        frontFullScreen = Shy.coversAScreen(front)
+    }
+
+    private var spaceWatch: NSObjectProtocol?
+
+    /// Runs `again` once if the Space on screen changes within `seconds` (macOS leaving a full-screen app as Void
+    /// becomes the active app, say), so what Void just opened shows up where you land.
+    private func afterSpaceChange(within seconds: TimeInterval = 1.2, _ again: @escaping () -> Void) {
+        let nc = NSWorkspace.shared.notificationCenter
+        if let o = spaceWatch { nc.removeObserver(o) }
+        let o = nc.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, let o = self.spaceWatch else { return }
+            nc.removeObserver(o)
+            self.spaceWatch = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: again)
+        }
+        spaceWatch = o
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self, let cur = self.spaceWatch, cur === o else { return }
+            nc.removeObserver(cur)
+            self.spaceWatch = nil
+        }
     }
 
     /// Shown while Void is the active app (the dashboard is in front); it also gives text fields ⌘X ⌘C ⌘V ⌘A ⌘Z,
@@ -2937,6 +3163,9 @@ extension AppController {
         s.recordingShortcut = recordingShortcut?.rawValue
         s.shortcutsDefault = shortcuts.isDefault
         s.appearance = appearanceMode
+        s.translateTrusted = Highlight.trusted
+        s.translateOnDevice = translateOnDevice
+        s.translateInto = TranslateTarget.saved()?.id ?? ""
         s.appVersion = UpdateCheck.currentVersion
         s.updatesReady = UpdateCheck.repo != nil
         s.updateChecking = updateChecking
@@ -3056,6 +3285,8 @@ extension AppController {
     func dashToggleHidden() { toggleHidden() }
     func dashHideForAnHour() { hideForAnHour() }
     func dashSetChattiness(_ level: Int) { if level != main.chattiness.rawValue { selectChattiness(level) } }
+    /// Settings → Translate: which language your English goes into ("" leaves English as it is).
+    func dashSetTranslateInto(_ id: String) { UserDefaults.standard.set(id, forKey: TranslateTarget.key) }
     func dashSetTalkBrain(_ id: String) {
         if let b = TalkBrain(rawValue: id), b != Talk.shared.brain { Talk.shared.brain = b }
     }
@@ -3385,6 +3616,35 @@ extension AppController {
                 }
             }
             line("season today: \(Season.on(Date())?.rawValue ?? "none") · greeting: \(Season.greeting(on: Date()) ?? "-")")
+        case "translatetext" where parts.count > 1 && devBuild:
+            translateNow(parts.dropFirst().joined(separator: ":"), at: NSEvent.mouseLocation)
+        case "translatequiet" where parts.count > 1 && devBuild:
+            // The whole translation path without the panel: prints where it came from, which engine, and the result.
+            Translator.translate(TranslateText.clean(parts.dropFirst().joined(separator: ":")), into: TranslateTarget.saved()) { out in line("translation: \(out)") }
+        case "translateinto" where parts.count > 1 && devBuild:
+            // Which language your English goes into ("off" leaves it as it is).
+            UserDefaults.standard.set(parts[1] == "off" ? "" : parts[1], forKey: TranslateTarget.key)
+            line("English now goes into \(TranslateTarget.saved()?.name ?? "nothing")")
+        case "translatestate":
+            line("accessibility trusted=\(Highlight.trusted) · on this Mac: \(translateOnDevice.isEmpty ? "none" : translateOnDevice.joined(separator: ", ")) · Claude key saved=\(ClaudeKey.exists) · panel visible=\(translatePanel.isVisible) phase=\(translatePanel.model.phase)")
+        case "translaterender" where devBuild:
+            // The panel's three looks, drawn off screen (nothing appears).
+            if let dir = ProcessInfo.processInfo.environment["VOID_DASH_DIR"] {
+                let m = translatePanel.model
+                m.styleID = style.id
+                let looks: [(String, TranslateModel.Phase)] = [
+                    ("waiting", .waiting),
+                    ("done", .done(.translated("Where is the train station? I need to be there before six, and I don't know the way.", from: "es", by: .apple))),
+                    ("into", .done(.translated("मैं कल सुबह आऊँगा, तुम चिंता मत करो।", from: "en", by: .apple, into: "hi"))),
+                    ("access", .done(.failed(L("To read what you highlight, Void needs Accessibility: turn Void on in System Settings → Privacy & Security → Accessibility, then press the shortcut again. After Void is updated you may need to switch it off and on again."))))]
+                for (name, phase) in looks {
+                    m.phase = phase
+                    for dark in [false, true] { translatePanel.renderPNG(to: "\(dir)/tr-\(name)-\(dark ? "dark" : "light").png", dark: dark) }
+                }
+                line("drew the translate panel")
+            }
+        case "translateshot" where parts.count > 1:
+            if let dir = ProcessInfo.processInfo.environment["VOID_DASH_DIR"] { windowShot(translatePanel, to: "\(dir)/translate-\(parts[1]).png") }
         case "dockstate":
             let titles = applicationDockMenu(NSApp)?.items.map { $0.isSeparatorItem ? "—" : $0.title } ?? []
             line("in Dock=\(showInDock) policy=\(NSRunningApplication.current.activationPolicy == .regular ? "regular (icon + dot)" : NSRunningApplication.current.activationPolicy == .accessory ? "accessory (menu bar only)" : "other") · Dock menu: \(titles.joined(separator: " | ")) · app menu: \(NSApp.mainMenu?.items.first?.submenu?.items.map { $0.isSeparatorItem ? "—" : $0.title }.joined(separator: " | ") ?? "-") · help: \(NSApp.helpMenu?.items.map(\.title) ?? [])")
@@ -3950,6 +4210,115 @@ final class UpdateStub: URLProtocol {
     }
     override func stopLoading() {}
 }
+if args.contains("--test-translate") {
+    // Translating highlighted text, without the network or the Accessibility permission: the parts that decide things.
+    var fails = 0
+    func check(_ what: String, _ ok: Bool) { print(ok ? "ok  " : "FAIL", what); if !ok { fails += 1 } }
+    check("which language: Spanish, Russian, Japanese, English",
+          TranslateText.language(of: "¿Dónde está la estación de tren, por favor?") == "es"
+          && TranslateText.language(of: "Где находится железнодорожный вокзал?") == "ru"
+          && TranslateText.language(of: "駅はどこにありますか？") == "ja"
+          && TranslateText.language(of: "Where is the train station, please?") == "en")
+    check("language names for the panel", TranslateText.name("es") == "Spanish" && TranslateText.name("ja") == "Japanese" && TranslateText.name(nil) == nil)
+    check("text is trimmed, no more than two line breaks in a row, at most 2,000 characters",
+          TranslateText.clean("  hola\r\n\n\n\nmundo  ") == "hola\n\nmundo" && TranslateText.clean(String(repeating: "a", count: 5000)).count == 2000)
+    var english: Translator.Outcome?
+    Translator.translate("This sentence is already written in English.") { english = $0 }
+    check("English stays as it is, without asking anyone", english == .alreadyEnglish)
+    let b = TranslateAPI.body("hola")
+    let msgs = b["messages"] as? [[String: Any]]
+    let firstText = ((msgs?.first?["content"] as? [[String: Any]])?.first?["text"]) as? String
+    check("Claude is asked for a plain translation into English with Haiku, not in Void's voice",
+          b["model"] as? String == TalkBrain.claudeHaiku.rawValue && (b["system"] as? String)?.contains("into English") == true
+          && (b["system"] as? String) != TalkPrompt.persona && firstText == "hola" && msgs?.count == 1 && b["output_config"] != nil)
+    func reply(_ status: Int, _ json: String) -> Result<String, TalkFailure> { TranslateAPI.parse(status: status, data: Data(json.utf8)) }
+    check("Claude's answer is the translation, trimmed",
+          reply(200, #"{"content":[{"type":"text","text":"  hello\n"}],"stop_reason":"end_turn"}"#) == .success("hello"))
+    check("a refused key, a busy Claude, a refusal and an empty answer are told apart",
+          reply(401, "{}") == .failure(.badKey) && reply(529, "{}") == .failure(.busy)
+          && reply(200, #"{"content":[],"stop_reason":"refusal"}"#) == .failure(.refused)
+          && reply(200, #"{"content":[{"type":"text","text":"  "}]}"#) == .failure(.other("odd answer")))
+    check("only a highlight starts a translation: a drag or a double click, not a plain click",
+          Highlight.isHighlight(from: .zero, to: CGPoint(x: 40, y: 0), clicks: 1) && Highlight.isHighlight(from: .zero, to: .zero, clicks: 2)
+          && !Highlight.isHighlight(from: .zero, to: CGPoint(x: 1, y: 1), clicks: 1))
+    check("text already highlighted when the shortcut is pressed is translated at once",
+          Highlight.onPress(.text("hola"), voidInFront: false) == .translate("hola"))
+    check("an app that says nothing is highlighted (a chat app's typing box) is still copied with ⌘C",
+          Highlight.onPress(.nothing, voidInFront: false) == .copy)
+    check("an app that can't say what's highlighted is copied with ⌘C first",
+          Highlight.onPress(.unsupported, voidInFront: false) == .copy)
+    check("with Void itself in front it never reads or copies from Void: it waits",
+          Highlight.onPress(.text("x"), voidInFront: true) == .wait && Highlight.onPress(.unsupported, voidInFront: true) == .wait)
+    check("after a highlight, text is translated and anything else is copied with ⌘C",
+          Highlight.afterHighlight(.text("hola")) == .translate("hola") && Highlight.afterHighlight(.nothing) == .copy
+          && Highlight.afterHighlight(.unsupported) == .copy)
+    var keysUp = false
+    Highlight.whenKeysUp(limit: 0) { keysUp = true }
+    check("waiting for the shortcut's keys to be let go never hangs", keysUp)
+    let hinglish = "bhai bhi bol rahe hain, mene kya kiya tha apko jo apne mujhe maar diye, kisi ko bhi samjhao lekin humari sonch yeh bohat galat hai"
+    check("Hindi typed in English letters is recognised (the detector alone calls it Indonesian or Polish)",
+          TranslateText.romanized(hinglish) == "hi" && TranslateText.romanized("mujhe pani chahiye") == "hi"
+          && TranslateText.romanized("yaar kal party mein bahut maza aaya, tum kyun nahi aaye?") == "hi")
+    check("so is Malayalam typed in English letters",
+          TranslateText.romanized("ente amma innu varilla, naale varum") == "ml"
+          && TranslateText.romanized("ningal evide aanu? njan kure neram aayi wait cheyyunnu") == "ml")
+    check("but not Spanish, Italian, English with one Hindi word, or Hindi in its own script",
+          TranslateText.romanized("¿Dónde está la estación de tren, por favor?") == nil
+          && TranslateText.romanized("Ciao, hai visto il film? Non hai tempo stasera?") == nil
+          && TranslateText.romanized("Thanks a lot bhai, see you tomorrow") == nil
+          && TranslateText.romanized("It was a mere hum of the engine") == nil && TranslateText.romanized("Ivan has a mole") == nil
+          && TranslateText.romanized("मुझे पानी चाहिए") == nil)
+    func plan(_ t: String, key: Bool, model: Bool, into: String? = nil) -> Translator.Plan {
+        Translator.plan(t, into: TranslateTarget.named(into), claudeKey: { key }, model: { model })
+    }
+    check("Hindi in English letters: Claude with a key, then Apple Intelligence; without a key, Apple Intelligence alone",
+          plan(hinglish, key: true, model: true).steps == [.claude, .model]
+          && plan(hinglish, key: false, model: true) == .init(from: "hi", romanized: true, steps: [.model]))
+    check("Malayalam in English letters goes only to Claude; with no key, a message says so",
+          plan("ente amma innu varilla, naale varum", key: true, model: true).steps == [.claude]
+          && plan("ente amma innu varilla, naale varum", key: false, model: true).steps.isEmpty
+          && Translator.cantMessage(plan("ente amma innu varilla, naale varum", key: false, model: true), modelOn: true).contains("Malayalam"))
+    check("other text in English letters: Apple Intelligence, then Apple's translation, then Claude",
+          plan("¿Dónde está la estación de tren, por favor?", key: true, model: true).steps == [.model, .apple(from: "es", to: "en"), .claude])
+    check("without Apple Intelligence (an Intel Mac, or it's off) it works as before: Apple's translation, then Claude",
+          plan("¿Dónde está la estación de tren, por favor?", key: true, model: false).steps == [.apple(from: "es", to: "en"), .claude]
+          && plan(hinglish, key: false, model: false).steps.isEmpty
+          && Translator.cantMessage(plan(hinglish, key: false, model: false), modelOn: false).contains("Apple Intelligence"))
+    check("Hindi in its own script still goes to Apple's translation first",
+          plan("मुझे पानी चाहिए", key: true, model: true) == .init(from: "hi", steps: [.apple(from: "hi", to: "en"), .claude]))
+    var asked = false
+    check("English is answered without looking for a key or the model",
+          plan("This sentence is already written in English.", key: true, model: true).english
+          && Translator.plan("This sentence is already written in English.", claudeKey: { asked = true; return true }, model: { asked = true; return true }).english && !asked)
+    let mine = "I will come tomorrow morning, don't worry about it."
+    check("your English goes into the language you chose: Apple's translation, then Claude",
+          plan(mine, key: true, model: true, into: "hi") == .init(from: "en", into: "hi", steps: [.apple(from: "en", to: "hi"), .claude])
+          && plan(mine, key: false, model: true, into: "es").steps == [.apple(from: "en", to: "es")])
+    check("Hindi in English letters: Claude, then Apple Intelligence; Malayalam in English letters: only Claude",
+          plan(mine, key: true, model: true, into: "hi-Latn").steps == [.claude, .model]
+          && plan(mine, key: false, model: true, into: "hi-Latn").steps == [.model]
+          && plan(mine, key: false, model: true, into: "ml-Latn").steps.isEmpty
+          && plan(mine, key: true, model: true, into: "ml-Latn").steps == [.claude])
+    check("with no language chosen, English is left as it is",
+          plan(mine, key: true, model: true).english && !plan(mine, key: true, model: true, into: "hi").english)
+    check("languages from other languages still come into English, whatever you chose for yours",
+          plan("मुझे पानी चाहिए", key: false, model: true, into: "ml").into == nil)
+    check("when this Mac can't write it, the message names the language and how to get there",
+          Translator.cantMessage(plan(mine, key: false, model: true, into: "ml"), modelOn: true).contains("Malayalam")
+          && Translator.cantMessage(plan(mine, key: false, model: false, into: "hi-Latn"), modelOn: false).contains("Apple Intelligence")
+          && !Translator.cantMessage(plan(mine, key: false, model: true, into: "ta"), modelOn: true).contains("Download"))
+    let intoBody = TranslateAPI.body("hello", into: TranslateTarget(id: "hi-Latn"))
+    check("Claude is asked for Hindi in English letters, the way people type it in chats",
+          (intoBody["system"] as? String)?.contains("Hindi, written in English letters") == true
+          && (TranslateAPI.body("hello")["system"] as? String)?.contains("into English") == true)
+    let sd = UserDefaults(suiteName: "void.test.translate.\(UUID().uuidString)")!
+    check("English is left as it is to start with; a choice is kept; \"\" leaves English as it is",
+          TranslateTarget.saved(sd) == nil && { sd.set("hi", forKey: TranslateTarget.key); return TranslateTarget.saved(sd)?.id == "hi" }() && { sd.set("ml-Latn", forKey: TranslateTarget.key); return TranslateTarget.saved(sd)?.name == "Malayalam in English letters" }()
+          && { sd.set("", forKey: TranslateTarget.key); return TranslateTarget.saved(sd) == nil }())
+    check("Translate has a shortcut people can see: ⌃⌥T by default", ShortcutAction.translate.defaultCombo?.label == "⌃⌥T" && ShortcutAction.translate.defaultCombo?.problem == nil)
+    print(fails == 0 ? "all passed" : "\(fails) failed")
+    exit(fails == 0 ? 0 : 1)
+}
 if args.contains("--test-seasons") {
     // Which days are which season, in a fixed time zone, across the turn of the year.
     var fails = 0
@@ -4129,15 +4498,17 @@ if args.contains("--test-shortcuts") {
     let suite = "void-shortcut-test-\(getpid())"
     let d = UserDefaults(suiteName: suite)!
     let store = ShortcutStore(d)
-    check("fresh: hide is ⌃⌥V and the rest are empty",
-          store.combo(.hide) == .hideDefault && ShortcutAction.allCases.filter { $0 != .hide }.allSatisfy { store.combo($0) == nil } && store.isDefault)
+    check("fresh: hide is ⌃⌥V, translate ⌃⌥T, and the rest are empty",
+          store.combo(.hide) == .hideDefault && store.combo(.translate)?.label == "⌃⌥T"
+          && ShortcutAction.allCases.filter { $0 != .hide && $0 != .translate }.allSatisfy { store.combo($0) == nil } && store.isDefault)
     d.set(false, forKey: "hideShortcut")
     check("the old Hide Shortcut switch turned off means no hide shortcut", store.combo(.hide) == nil)
-    store.set(.talk, k(kVK_ANSI_T, C | O))
+    store.set(.talk, k(kVK_ANSI_K, C | O))
     store.set(.hide, k(kVK_ANSI_H, C | O))
-    check("saved: talk ⌃⌥T, hide ⌃⌥H, and the old switch is gone",
-          store.combo(.talk)?.label == "⌃⌥T" && store.combo(.hide)?.label == "⌃⌥H" && d.object(forKey: "hideShortcut") == nil && !store.isDefault)
-    check("who already uses a combo", store.owner(of: k(kVK_ANSI_T, C | O), except: .hide) == .talk && store.owner(of: k(kVK_ANSI_T, C | O), except: .talk) == nil)
+    check("saved: talk ⌃⌥K, hide ⌃⌥H, and the old switch is gone",
+          store.combo(.talk)?.label == "⌃⌥K" && store.combo(.hide)?.label == "⌃⌥H" && d.object(forKey: "hideShortcut") == nil && !store.isDefault)
+    check("who already uses a combo", store.owner(of: k(kVK_ANSI_K, C | O), except: .hide) == .talk && store.owner(of: k(kVK_ANSI_K, C | O), except: .talk) == nil
+          && store.owner(of: k(kVK_ANSI_T, C | O), except: .hide) == .translate)
     store.set(.hide, nil)
     check("cleared stays cleared (not back to ⌃⌥V)", store.combo(.hide) == nil && ShortcutStore(d).combo(.hide) == nil)
     store.reset()

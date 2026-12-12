@@ -32,5 +32,14 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
-codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+# Signed with "Void Local Signing" when this Mac has it (tools/local-signing.sh): macOS then sees each new build as
+# the same Void and keeps the permissions you gave it. Otherwise ad-hoc. package.sh signs the downloads ad-hoc again,
+# so they never carry it.
+LOCAL_KC="$HOME/Library/Keychains/void-local-signing.keychain-db"
+if [ -f "$LOCAL_KC" ] && security unlock-keychain -p "" "$LOCAL_KC" 2>/dev/null \
+   && codesign --force --keychain "$LOCAL_KC" --sign "Void Local Signing" "$APP" >/dev/null 2>&1; then
+  echo "Signed with Void Local Signing."
+else
+  codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+fi
 echo "Built $(pwd)/$APP"

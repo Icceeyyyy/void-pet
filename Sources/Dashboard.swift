@@ -45,6 +45,11 @@ struct DashState: Equatable {
     var appearance = "system"
     /// The first-run tour is running.
     var touring = false
+    /// Translate: whether Void may read highlighted text (Accessibility), and the languages Apple can do here.
+    var translateTrusted = false
+    var translateOnDevice: [String] = []
+    /// The language your English goes into ("" leaves it as it is).
+    var translateInto = ""
     /// Updates: this copy knows where Void's releases are; a check is running; the newer version, if any; the status line.
     var appVersion = ""
     var updatesReady = false
@@ -435,9 +440,11 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
         }
         if let section { model.section = section }
         model.refresh(force: true)
+        // On screen first, on the Space you're on (a full-screen app's too): if Void became the active app with no
+        // window here, macOS would take you to another Space.
+        w.orderFrontRegardless()
         NSApp.activateCompat()
         w.makeKeyAndOrderFront(nil)
-        w.orderFrontRegardless()
         startTimer()
         if !wasOpen { model.app?.record(.visit) }
         model.app?.tourHeard(.dashboardOpened)
@@ -456,6 +463,7 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
     private var keyMonitor: Any?
 
     private func makeWindow() -> DashboardPanel {
+        if let k = keyMonitor { NSEvent.removeMonitor(k) }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard let self, let w = self.window, e.window === w, w.isKeyWindow else { return e }
             return self.model.pocketKey(e, in: w) ? nil : e
@@ -494,6 +502,11 @@ final class DashboardWindow: NSObject, NSWindowDelegate {
         stopTimer()
         // Drop the views (and the live preview's timer) until it's opened again.
         window?.contentView = NSView()
+        // Let go of the window itself: a closed window can stay tied to the Space it was on, and clicking Void (in the
+        // Dock or the menu bar) from a full-screen app might take you back to that Space. Its size and place are
+        // already saved under its name, which a new window reuses.
+        window?.setFrameAutosaveName("")
+        DispatchQueue.main.async { [weak self] in if self?.window?.isVisible == false { self?.window = nil } }
         // Hand the keyboard back to the app you were in.
         if NSApp.isActive { DispatchQueue.main.async { NSApp.deactivate() } }
     }
@@ -1838,6 +1851,13 @@ struct BehaviourPage: View {
     }
 }
 
+/// A language for your English, marked when only a Claude key can do it and none is saved.
+private func targetLabel(_ t: TranslateTarget, _ s: DashState) -> String {
+    let onMac = (!t.inEnglishLetters && s.translateOnDevice.contains(TranslateText.name(t.code) ?? ""))
+        || (t.id == "hi-Latn" && s.talkDeviceProblem == nil)
+    return onMac || s.talkHasKey ? t.name : "\(t.name) (needs a Claude key)"
+}
+
 private func talkBrainDetail(_ s: DashState) -> String {
     if TalkBrain(rawValue: s.talkBrain)?.isClaude == true {
         return s.talkHasKey ? "Claude, with your API key: sharper answers. What you type goes to Anthropic, and each message is billed to your key (Haiku costs far less than Opus)."
@@ -2617,6 +2637,45 @@ struct SettingsPage: View {
                            detail: "Void's icon in the Dock, with the dot while it's running. Click it to open the dashboard, right-click it for quick actions. Off, Void lives only in the menu bar.",
                            on: m.binding(.dock))
             }
+            Card(title: "Translate", icon: "character.bubble") {
+                ShortcutRow(m: m, action: .translate)
+                Divider()
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Accessibility")
+                        Text(s.translateTrusted
+                             ? "Allowed. Void reads highlighted text only when you use Translate."
+                             : "Needed to read what you highlight. Void asks the first time you press the shortcut. After Void is updated you may need to switch it off and on again.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    if s.translateTrusted {
+                        Label("On", systemImage: "checkmark.circle.fill").foregroundStyle(.green).labelStyle(.titleAndIcon)
+                    } else {
+                        Button("Open Accessibility Settings") { m.act { $0.dashOpenAccessibility() } }.controlSize(.small)
+                    }
+                }
+                Divider()
+                HStack(alignment: .center, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Your English Into")
+                        Text("Highlight something you wrote in English and press the shortcut: it's shown in this language, with Replace to put it in place of what you wrote. Done on this Mac when it can; otherwise with your Claude key.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Picker("Your English Into", selection: Binding(get: { s.translateInto }, set: { v in m.act { $0.dashSetTranslateInto(v) } })) {
+                        Text("Leave It as English").tag("")
+                        Divider()
+                        ForEach(TranslateTarget.all, id: \.id) { t in Text(targetLabel(t, s)).tag(t.id) }
+                    }
+                    .labelsHidden().fixedSize()
+                }
+                Divider()
+                Text(s.translateOnDevice.isEmpty
+                     ? "Into English. No language is downloaded for Apple's translation on this Mac (System Settings → General → Language & Region → Translation Languages). Text in English letters uses Apple Intelligence on this Mac when it's on. Hindi or Malayalam typed in English letters, and the rest, use Claude with your key (Behaviour → Talking), and that text goes to Anthropic."
+                     : "Into English. On this Mac, with nothing sent anywhere: \(s.translateOnDevice.joined(separator: ", ")), and text in English letters when Apple Intelligence is on. Hindi or Malayalam typed in English letters, and other languages, use Claude with your key (Behaviour → Talking), and that text goes to Anthropic.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             Card(title: "Updates", icon: "arrow.down.circle") {
                 SettingRow(title: "Check for Updates Automatically",
                            detail: "Once a day, Void asks GitHub whether a newer version is out, and tells you once. Nothing about you or your Mac is sent. Off until you turn it on.",
@@ -2786,6 +2845,10 @@ struct PaletteCommand: Identifiable {
                 if m.s.updateAvailable == nil { m.act { $0.dashCheckForUpdates() } }
             })
         }
+        c.append(.init(id: "translate", title: "Translate highlighted text", detail: keys("then highlight text in any app", .translate),
+                       icon: "character.bubble", words: "translate english language meaning") { m in
+            m.act { $0.startTranslate() }
+        })
         c.append(.init(id: "report", title: "Report a problem", detail: "on the Settings page", icon: "ladybug",
                        words: "bug issue help broken feedback diagnostics") { m in m.section = .settings; m.reportPending = true })
         c.append(.init(id: "shortcuts", title: "Change shortcuts", detail: "on the Settings page", icon: "keyboard",

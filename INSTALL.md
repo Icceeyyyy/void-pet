@@ -46,6 +46,8 @@ the dashboard's **Guide** page explains everything and can start the tour again 
 - **Find devices on your local network:** for Wi-Fi sharing. Allow it on both computers to send files between them.
 - **Calendar:** only if you turn on Meeting Heads-up.
 - **Desktop folder:** only if you turn on Catch Screenshots.
+- **Accessibility:** only if you use Translate (⌃⌥T), so Void can read the text you highlight. After Void is
+  updated, you may need to switch Void off and on again in Privacy & Security → Accessibility.
 - **Keychain:** only if you use Talk with a Claude key, after Void is updated. Choose **Always Allow**.
 
 **Start with your Mac:** System Settings → General → Login Items → **+** under Open at Login → Void.

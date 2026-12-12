@@ -17,6 +17,7 @@
 "Aa" = "Aa";
 "About Void" = "About Void";
 "Accept" = "Accept";
+"Accessibility" = "Accessibility";
 "Add" = "Add";
 "Age" = "Age";
 "All" = "All";
@@ -39,6 +40,7 @@
 "Bats in the last week of October, snow through December, and fireworks for New Year, with a word from Void on those days. Only the date: nothing about where you are." = "Bats in the last week of October, snow through December, and fireworks for New Year, with a word from Void on those days. Only the date: nothing about where you are.";
 "Behaviour" = "Behaviour";
 "Brain" = "Brain";
+"By Claude" = "By Claude";
 "Call any weather for a minute (+2 XP, up to 3 a day)." = "Call any weather for a minute (+2 XP, up to 3 a day).";
 "Cancel" = "Cancel";
 "Catch Screenshots" = "Catch Screenshots";
@@ -64,6 +66,7 @@
 "Clipboard History" = "Clipboard History";
 "Clipboard history stays in memory and is gone when Void quits. Password managers' copies are skipped." = "Clipboard history stays in memory and is gone when Void quits. Password managers' copies are skipped.";
 "Close" = "Close";
+"Close (Esc)" = "Close (Esc)";
 "Compress PDF" = "Compress PDF";
 "Convert to JPG" = "Convert to JPG";
 "Convert to PNG" = "Convert to PNG";
@@ -126,6 +129,7 @@
 "Follow Cursor" = "Follow Cursor";
 "For the dashboard, menus and Void's panels. Void itself looks the same either way." = "For the dashboard, menus and Void's panels. Void itself looks the same either way.";
 "Forget" = "Forget";
+"From %@" = "From %@";
 "Full screen" = "Full screen";
 "Getting around" = "Getting around";
 "Give me a file" = "Give me a file";
@@ -146,6 +150,11 @@
 "Hides or shows Void at once, from any app. Press it before you share your screen. Click to change the keys; the other shortcuts are in Settings." = "Hides or shows Void at once, from any app. Press it before you share your screen. Click to change the keys; the other shortcuts are in Settings.";
 "Hides while a video or a game fills the screen." = "Hides while a video or a game fills the screen.";
 "Hides while a video or game fills the screen, and comes back when you leave it. Other full-screen apps still get a peek." = "Hides while a video or game fills the screen, and comes back when you leave it. Other full-screen apps still get a peek.";
+"Highlight some text in any app. It's translated into English when you let go. Esc cancels." = "Highlight some text in any app. It's translated into English when you let go. Esc cancels.";
+"Highlight something you wrote in English and press the shortcut: it's shown in this language, with Replace to put it in place of what you wrote. Done on this Mac when it can; otherwise with your Claude key." = "Highlight something you wrote in English and press the shortcut: it's shown in this language, with Replace to put it in place of what you wrote. Done on this Mac when it can; otherwise with your Claude key.";
+"Highlight text in any app and press it, or press it first and then highlight: it's shown in English beside the pointer." = "Highlight text in any app and press it, or press it first and then highlight: it's shown in English beside the pointer.";
+"Highlight text in any app and press it, or press it first and then highlight: it's shown in English." = "Highlight text in any app and press it, or press it first and then highlight: it's shown in English.";
+"Highlight your own English and press it: it's shown in the language you chose under Settings → Translate, with Replace to put it in place." = "Highlight your own English and press it: it's shown in the language you chose under Settings → Translate, with Replace to put it in place.";
 "History is off" = "History is off";
 "History is off, so nothing you copy is kept here." = "History is off, so nothing you copy is kept here.";
 "Hold ⌃ and drop files on Void (or choose Send Files…), then pick a Void nearby." = "Hold ⌃ and drop files on Void (or choose Send Files…), then pick a Void nearby.";
@@ -159,6 +168,7 @@
 "In the menu, or drop some text on Void." = "In the menu, or drop some text on Void.";
 "In the menu. Type, press Return, and Void answers in its bubble." = "In the menu. Type, press Return, and Void answers in its bubble.";
 "In this window" = "In this window";
+"Into %@" = "Into %@";
 "Jot things down. Void pops up with a chime when a reminder is due." = "Jot things down. Void pops up with a chime when a reminder is due.";
 "Jumps onto windows, climbs their sides and hangs from their tops." = "Jumps onto windows, climbs their sides and hangs from their tops.";
 "Just keep a copy" = "Just keep a copy";
@@ -168,6 +178,7 @@
 "Kept in memory only; password managers are skipped" = "Kept in memory only; password managers are skipped";
 "Kept more than" = "Kept more than";
 "Largest first" = "Largest first";
+"Leave It as English" = "Leave It as English";
 "Level road" = "Level road";
 "Levels and looks" = "Levels and looks";
 "Light" = "Light";
@@ -187,6 +198,7 @@
 "My menu" = "My menu";
 "Name" = "Name";
 "Name your Void" = "Name your Void";
+"Needs Accessibility to read what you highlight. Void asks the first time." = "Needs Accessibility to read what you highlight. Void asks the first time.";
 "New Note" = "New Note";
 "New Note…" = "New Note…";
 "New here?" = "New here?";
@@ -212,11 +224,14 @@
 "Now and then" = "Now and then";
 "Now and then, matched to the skin. Call any weather from Behaviour or ⌘K." = "Now and then, matched to the skin. Call any weather from Behaviour or ⌘K.";
 "Oldest first" = "Oldest first";
+"On" = "On";
 "On This Mac" = "On This Mac";
 "On Void" = "On Void";
+"On this Mac" = "On this Mac";
 "Once a day, Void asks GitHub whether a newer version is out, and tells you once. Nothing about you or your Mac is sent. Off until you turn it on." = "Once a day, Void asks GitHub whether a newer version is out, and tells you once. Nothing about you or your Mac is sent. Off until you turn it on.";
 "Once two Voids know each other, wave or send a one-line note from Void's menu: theirs pops out and says it." = "Once two Voids know each other, wave or send a one-line note from Void's menu: theirs pops out and says it.";
 "Only Voids that know yours (after a file delivery)" = "Only Voids that know yours (after a file delivery)";
+"Open Accessibility Settings" = "Open Accessibility Settings";
 "Open Dashboard" = "Open Dashboard";
 "Open Dashboard…" = "Open Dashboard…";
 "Open GitHub Issues" = "Open GitHub Issues";
@@ -245,6 +260,7 @@
 "Privacy" = "Privacy";
 "Pulls the last kept file back out." = "Pulls the last kept file back out.";
 "Put Void to sleep" = "Put Void to sleep";
+"Put this in place of what you highlighted" = "Put this in place of what you highlighted";
 "Puts every one of these files on the clipboard; then ⌘V pastes them all" = "Puts every one of these files on the clipboard; then ⌘V pastes them all";
 "Quick Look" = "Quick Look";
 "Quick actions" = "Quick actions";
@@ -262,6 +278,7 @@
 "Remove" = "Remove";
 "Rename" = "Rename";
 "Rename your Void" = "Rename your Void";
+"Replace" = "Replace";
 "Report a Problem" = "Report a Problem";
 "Report a Problem…" = "Report a Problem…";
 "Report a problem" = "Report a problem";
@@ -345,6 +362,7 @@
 "Talking" = "Talking";
 "Talk…" = "Talk…";
 "Talk… (not while Void hides)" = "Talk… (not while Void hides)";
+"That's already English." = "That's already English.";
 "That's the basics" = "That's the basics";
 "The Guide page on the dashboard has the rest: talking, Wi-Fi sharing, levels and shortcuts." = "The Guide page on the dashboard has the rest: talking, Wi-Fi sharing, levels and shortcuts.";
 "The dashboard" = "The dashboard";
@@ -366,7 +384,16 @@
 "Tidy up every day" = "Tidy up every day";
 "Tips" = "Tips";
 "To hide me, use my menu." = "To hide me, use my menu.";
+"To read what you highlight, Void needs Accessibility: turn Void on in System Settings → Privacy & Security → Accessibility, then press the shortcut again. After Void is updated you may need to switch it off and on again." = "To read what you highlight, Void needs Accessibility: turn Void on in System Settings → Privacy & Security → Accessibility, then press the shortcut again. After Void is updated you may need to switch it off and on again.";
+"Translate" = "Translate";
+"Translate Highlighted Text" = "Translate Highlighted Text";
+"Translate does nothing" = "Translate does nothing";
+"Translate highlighted text" = "Translate highlighted text";
+"Translated on this Mac when it can: Apple's translation, or Apple Intelligence for text in English letters. Hindi or Malayalam typed in English letters, and anything else, go to Claude if you've added a key." = "Translated on this Mac when it can: Apple's translation, or Apple Intelligence for text in English letters. Hindi or Malayalam typed in English letters, and anything else, go to Claude if you've added a key.";
+"Translate…" = "Translate…";
+"Translating…" = "Translating…";
 "Turn On and Tidy Now" = "Turn On and Tidy Now";
+"Turn Void on in System Settings → Privacy & Security → Accessibility (after an update, off and on again)." = "Turn Void on in System Settings → Privacy & Security → Accessibility (after an update, off and on again).";
 "Turn it on in Notes and reminders with a time also go to your Reminders list, so they reach your iPhone." = "Turn it on in Notes and reminders with a time also go to your Reminders list, so they reach your iPhone.";
 "Undo" = "Undo";
 "Untick All" = "Untick All";
@@ -383,7 +410,7 @@
 "Void keeps a copy, so it stays even if you delete the original. Click it later to copy it again." = "Void keeps a copy, so it stays even if you delete the original. Click it later to copy it again.";
 "Void leaves your desktop until you open it again." = "Void leaves your desktop until you open it again.";
 "Void never talks over your typing: what it wants to say waits until you pause. Replies to you, reminders, meetings and focus aren't affected." = "Void never talks over your typing: what it wants to say waits until you pause. Replies to you, reminders, meetings and focus aren't affected.";
-"Void only uses the internet to talk with Claude, if you choose it (what you type goes to Anthropic), and to ask GitHub for a newer version, if you turn that on or press Check Now." = "Void only uses the internet to talk with Claude, if you choose it (what you type goes to Anthropic), and to ask GitHub for a newer version, if you turn that on or press Check Now.";
+"Void only uses the internet to talk with Claude, if you choose it (what you type goes to Anthropic), to translate a language your Mac can't do by itself (with Claude), and to ask GitHub for a newer version, if you turn that on or press Check Now." = "Void only uses the internet to talk with Claude, if you choose it (what you type goes to Anthropic), to translate a language your Mac can't do by itself (with Claude), and to ask GitHub for a newer version, if you turn that on or press Check Now.";
 "Void reacts. Pokes count toward its levels." = "Void reacts. Pokes count toward its levels.";
 "Void shows you the basics" = "Void shows you the basics";
 "Void shows you the basics in about a minute: clicking, dragging, files, its menu and the dashboard. Skip any step." = "Void shows you the basics in about a minute: clicking, dragging, files, its menu and the dashboard. Skip any step.";
@@ -415,6 +442,7 @@
 "You can also drop text on Void, or pick New Note… in its menu." = "You can also drop text on Void, or pick New Note… in its menu.";
 "You can put them back from the Trash." = "You can put them back from the Trash.";
 "Your Claude API key is kept in the macOS Keychain." = "Your Claude API key is kept in the macOS Keychain.";
+"Your English Into" = "Your English Into";
 "Your Void's Name" = "Your Void's Name";
 "Your focus" = "Your focus";
 "Z" = "Z";
@@ -439,6 +467,7 @@
 "on the Settings page" = "on the Settings page";
 "one line" = "one line";
 "pulls the last file out" = "pulls the last file out";
+"then highlight text in any app" = "then highlight text in any app";
 "then it comes back" = "then it comes back";
 "then ⌘V pastes them" = "then ⌘V pastes them";
 "timer deep work start" = "timer deep work start";

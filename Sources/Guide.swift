@@ -48,6 +48,12 @@ struct GuideTopic: Identifiable {
                 ("On This Mac", "The default brain: free and private. Needs Apple Intelligence turned on."),
                 ("Claude", "Sharper answers with your own API key, set under Behaviour → Talking. What you type goes to Anthropic."),
             ], page: .behaviour),
+            GuideTopic(id: "translate", icon: "character.bubble", title: "Translate", lines: [
+                (s.shortcut(.translate) ?? "Translate…", "Highlight text in any app and press it, or press it first and then highlight: it's shown in English beside the pointer."),
+                (nil, "Translated on this Mac when it can: Apple's translation, or Apple Intelligence for text in English letters. Hindi or Malayalam typed in English letters, and anything else, go to Claude if you've added a key."),
+                (nil, "Highlight your own English and press it: it's shown in the language you chose under Settings → Translate, with Replace to put it in place."),
+                (nil, "Needs Accessibility to read what you highlight. Void asks the first time."),
+            ], page: .settings),
             GuideTopic(id: "share", icon: "wifi", title: "Sharing over Wi-Fi", lines: [
                 ("⌃ drop", "Hold ⌃ and drop files on Void (or choose Send Files…), then pick a Void nearby."),
                 (nil, "They click Accept. The first time, both screens show a 4-digit code: if it matches, nobody is in between. After that the two Voids remember each other and skip the code."),
@@ -76,7 +82,7 @@ struct GuideTopic: Identifiable {
             ], page: .behaviour),
             GuideTopic(id: "keys", icon: "keyboard", title: "Shortcuts", lines: keys, page: .settings),
             GuideTopic(id: "privacy", icon: "lock", title: "Privacy", lines: [
-                (nil, "Void only uses the internet to talk with Claude, if you choose it (what you type goes to Anthropic), and to ask GitHub for a newer version, if you turn that on or press Check Now."),
+                (nil, "Void only uses the internet to talk with Claude, if you choose it (what you type goes to Anthropic), to translate a language your Mac can't do by itself (with Claude), and to ask GitHub for a newer version, if you turn that on or press Check Now."),
                 (nil, "Wi-Fi sharing goes straight between the two Macs, encrypted, never through a server."),
                 (nil, "Clipboard history stays in memory and is gone when Void quits. Password managers' copies are skipped."),
                 (nil, "Your Claude API key is kept in the macOS Keychain."),
@@ -87,6 +93,7 @@ struct GuideTopic: Identifiable {
                 ("No Voids nearby", "System Settings → Privacy & Security → Local Network: turn Void on. Both Macs need the same Wi-Fi."),
                 ("A shortcut does nothing", "Another app may use the same keys: pick different ones in Settings."),
                 ("Talk wants a key", "Choose On This Mac, or paste a Claude API key under Behaviour → Talking."),
+                ("Translate does nothing", "Turn Void on in System Settings → Privacy & Security → Accessibility (after an update, off and on again)."),
                 ("Still stuck", "Settings → Help → Report a Problem copies a report about your setup to paste into a GitHub issue."),
             ]),
         ]

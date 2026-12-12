@@ -4,3 +4,10 @@ dist/
 Void.app/
 *.dmg
 .DS_Store
+# Notes for Claude Code sessions on this Mac (personal, not part of the project).
+CLAUDE.md
+# The Windows version's build output and the test zip sent to try it.
+windows/**/bin/
+windows/**/obj/
+windows/out/
+Void-Windows*.zip

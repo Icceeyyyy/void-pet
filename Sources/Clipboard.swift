@@ -65,7 +65,17 @@ final class ClipboardHistory {
     /// Void wrote to the clipboard itself; don't record that as something you copied.
     func noteOwnWrite() { ownCount = pasteboard.changeCount }
 
+    /// While Void borrows the clipboard for a moment (to read highlighted text), nothing is recorded.
+    private var pausedUntil: Date?
+    func pause(for seconds: TimeInterval) { pausedUntil = Date().addingTimeInterval(seconds) }
+    /// Done borrowing: what's on the clipboard now (your own copy, put back) isn't new.
+    func resume() {
+        pausedUntil = nil
+        lastCount = pasteboard.changeCount
+    }
+
     func poll() {
+        if let p = pausedUntil, Date() < p { return }
         let pb = pasteboard
         guard pb.changeCount != lastCount else { return }
         lastCount = pb.changeCount

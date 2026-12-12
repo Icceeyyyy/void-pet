@@ -126,7 +126,7 @@ struct KeyCombo: Equatable, Hashable {
 
 /// What a shortcut can do.
 enum ShortcutAction: String, CaseIterable {
-    case hide, summon, talk, note, dashboard, focus
+    case hide, summon, talk, note, dashboard, focus, translate
 
     var title: String {
         switch self {
@@ -136,6 +136,7 @@ enum ShortcutAction: String, CaseIterable {
         case .note: return "New Note"
         case .dashboard: return "Open the Dashboard"
         case .focus: return "Start or Stop Focus"
+        case .translate: return "Translate Highlighted Text"
         }
     }
 
@@ -147,6 +148,7 @@ enum ShortcutAction: String, CaseIterable {
         case .note: return "A note or a reminder, without leaving the app you're in."
         case .dashboard: return "This window."
         case .focus: return "25 minutes, or stops the one running."
+        case .translate: return "Highlight text in any app and press it, or press it first and then highlight: it's shown in English."
         }
     }
 
@@ -158,10 +160,17 @@ enum ShortcutAction: String, CaseIterable {
         case .note: return "square.and.pencil"
         case .dashboard: return "macwindow"
         case .focus: return "timer"
+        case .translate: return "character.bubble"
         }
     }
 
-    var defaultCombo: KeyCombo? { self == .hide ? .hideDefault : nil }
+    var defaultCombo: KeyCombo? {
+        switch self {
+        case .hide: return .hideDefault
+        case .translate: return KeyCombo(keyCode: UInt32(kVK_ANSI_T), mods: UInt32(controlKey | optionKey))
+        default: return nil
+        }
+    }
 
     /// The number macOS hands back when it fires.
     var hotKeyID: UInt32 { UInt32((Self.allCases.firstIndex(of: self) ?? 0) + 1) }

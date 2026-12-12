@@ -179,7 +179,7 @@ struct TourView: View {
 }
 
 /// Takes clicks without first needing to be clicked into: the panel never becomes the key window.
-private final class FirstClickHostingView<V: View>: NSHostingView<V> {
+final class FirstClickHostingView<V: View>: NSHostingView<V> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 

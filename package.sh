@@ -19,10 +19,14 @@ for ARCH in arm64 x86_64; do
   ditto Void.app "$STAGE/Void.app"
   lipo Void.app/Contents/MacOS/Void -thin "$ARCH" -output "$STAGE/Void.app/Contents/MacOS/Void"
   codesign --force --sign - "$STAGE/Void.app" >/dev/null 2>&1
-  codesign --verify --strict "$STAGE/Void.app"
-  ln -s /Applications "$STAGE/Applications"
   cp INSTALL.md "$STAGE/Read Me.md"
   cp LICENSE "$STAGE/LICENSE.txt"
+  # Clear what extended attributes can be cleared (quarantine, Finder info). macOS keeps com.apple.macl and
+  # com.apple.provenance whatever we do: opaque IDs, no names or paths. Done before the Applications link exists,
+  # so nothing outside the stage is touched.
+  xattr -cr "$STAGE/Void.app" "$STAGE/Read Me.md" "$STAGE/LICENSE.txt" 2>/dev/null || true
+  codesign --verify --strict "$STAGE/Void.app"
+  ln -s /Applications "$STAGE/Applications"
   hdiutil create -volname "Void" -srcfolder "$STAGE" -ov -format UDZO "dist/Void-$VERSION-macOS-$KIND.dmg" >/dev/null
   echo "Made dist/Void-$VERSION-macOS-$KIND.dmg ($(lipo -archs "$STAGE/Void.app/Contents/MacOS/Void"))"
 done
