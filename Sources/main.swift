@@ -3905,6 +3905,7 @@ func arg(_ flag: String) -> String? {
 }
 
 if let out = arg("--designs") { Offscreen.designs(to: out, zoom: 1.5); exit(0) }
+if let out = arg("--preview") { Offscreen.preview(to: out, zoom: 2, style: Style.named(arg("--skin") ?? "frost")); exit(0) }
 if let out = arg("--designs-gif") { Offscreen.designsGIF(to: out); exit(0) }
 if args.contains("--bench") {
     // Milliseconds to draw one frame of each form, at 2× (Retina) size.

@@ -126,6 +126,54 @@ extension Offscreen {
         CGImageDestinationFinalize(dest)
     }
 
+    /// The README's top picture: one skin in ten everyday poses, on a light and a dark desktop.
+    static func preview(to path: String, zoom: CGFloat, style: Style) {
+        let cellW: CGFloat = 160, rowH: CGFloat = 224, size: CGFloat = 0.9
+        let poses: [(String, String?, (inout Pose) -> Void)] = [
+            ("idle", nil, { $0.lookX = 0.15 }),
+            ("look left", nil, { $0.lookX = -0.85 }),
+            ("walk right", nil, { $0.walkAmount = 1; $0.walkPhase = 1.2; $0.wind = -0.42; $0.lookX = 0.55 }),
+            ("walk left", nil, { $0.walkAmount = 1; $0.walkPhase = 2.6; $0.facing = -1; $0.wind = 0.42; $0.lookX = -0.55 }),
+            ("float", nil, { $0.hover = 20; $0.billow = 0.3; $0.dangle = 1; $0.wind = -0.25 }),
+            ("sit", nil, { $0.crouch = 1; $0.lookX = -0.3 }),
+            ("sleep", nil, { $0.crouch = 1; $0.lookY = -1 }),
+            ("dragged", "!", { $0.hover = 16; $0.wind = 0.85; $0.billow = 0.1; $0.dangle = 1 }),
+            ("falling", nil, { $0.hover = 22; $0.billow = 0.9; $0.wind = 0.15; $0.dangle = 1 }),
+            ("poked", "?", { $0.squash = -0.12; $0.lookX = 0.3 }),
+        ]
+        let W = Int(cellW * CGFloat(poses.count) * zoom), H = Int(rowH * 2 * zoom)
+        render(width: W, height: H, to: path) { ctx in
+            ctx.scaleBy(x: zoom, y: zoom)
+            let renderer = VoidRenderer(style: style)
+            for row in 0..<2 {
+                let dark = row == 1
+                let y0 = dark ? 0 : rowH
+                let band = CGRect(x: 0, y: y0, width: cellW * CGFloat(poses.count), height: rowH)
+                ctx.saveGState()
+                ctx.clip(to: band)
+                ctx.setFillColor(dark ? gray(0.21) : gray(0.96))
+                ctx.fill(band)
+                for (i, item) in poses.enumerated() {
+                    var p = Pose()
+                    p.t = 0.6 + Double(i) * 0.9
+                    item.2(&p)
+                    let feet = CGPoint(x: CGFloat(i) * cellW + cellW / 2 - 8, y: y0 + 32 + CGFloat(p.hover) * size)
+                    _ = renderer.draw(in: ctx, pose: p, feet: feet, scale: size)
+                    if let text = item.1 {
+                        let a = renderer.emoteAnchor(p)
+                        drawBubble(ctx, text: text, anchor: CGPoint(x: feet.x + a.x * size, y: feet.y + a.y * size), scale: size, alpha: 1, pop: 1)
+                    }
+                    let cap = NSAttributedString(string: item.0, attributes: [
+                        .font: NSFont.systemFont(ofSize: 9.5),
+                        .foregroundColor: dark ? NSColor(white: 0.7, alpha: 1) : NSColor(white: 0.35, alpha: 1),
+                    ])
+                    cap.draw(at: CGPoint(x: CGFloat(i) * cellW + 6, y: y0 + 8))
+                }
+                ctx.restoreGState()
+            }
+        }
+    }
+
     static func designs(to path: String, zoom: CGFloat, styles: [Style] = Style.all) {
         let panelW: CGFloat = 600, rowH: CGFloat = 340
         let W = Int(panelW * 2 * zoom), H = Int(rowH * CGFloat(styles.count) * zoom)
