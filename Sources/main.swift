@@ -2797,10 +2797,31 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSPo
         guard !text.isEmpty else { return }
         let m = translatePanel.model
         m.styleID = style.id
+        let run = translateRun
+        // Your own English: Void asks which language to put it into (unless one is chosen in Settings).
+        if TranslateTarget.asksEachTime() && Translator.isEnglish(text) {
+            m.offered = TranslateTarget.offered()
+            m.recentCount = TranslateTarget.recent().count
+            m.onChoose = { [weak self] t in
+                guard let self, self.translateRun == run else { return }
+                TranslateTarget.remember(t)
+                m.phase = .working
+                self.translatePanel.refit()
+                self.translate(text, into: t, run: run)
+            }
+            m.phase = .choose
+            translatePanel.show(near: point)
+            addTranslateDismissMonitors()
+            return
+        }
         m.phase = .working
         translatePanel.show(near: point)
-        let run = translateRun
-        Translator.translate(text, into: TranslateTarget.saved()) { [weak self] out in
+        translate(text, into: TranslateTarget.saved(), run: run)
+    }
+
+    private func translate(_ text: String, into target: TranslateTarget?, run: Int) {
+        let m = translatePanel.model
+        Translator.translate(text, into: target) { [weak self] out in
             guard let self, self.translateRun == run else { return }     // closed, or Translate started again
             m.phase = .done(out)
             self.translatePanel.refit()
@@ -3165,7 +3186,7 @@ extension AppController {
         s.appearance = appearanceMode
         s.translateTrusted = Highlight.trusted
         s.translateOnDevice = translateOnDevice
-        s.translateInto = TranslateTarget.saved()?.id ?? ""
+        s.translateInto = TranslateTarget.asksEachTime() ? TranslateTarget.ask : TranslateTarget.saved()?.id ?? ""
         s.appVersion = UpdateCheck.currentVersion
         s.updatesReady = UpdateCheck.repo != nil
         s.updateChecking = updateChecking
@@ -3624,7 +3645,7 @@ extension AppController {
         case "translateinto" where parts.count > 1 && devBuild:
             // Which language your English goes into ("off" leaves it as it is).
             UserDefaults.standard.set(parts[1] == "off" ? "" : parts[1], forKey: TranslateTarget.key)
-            line("English now goes into \(TranslateTarget.saved()?.name ?? "nothing")")
+            line("English now goes into \(TranslateTarget.asksEachTime() ? "the language you pick each time" : TranslateTarget.saved()?.name ?? "nothing")")
         case "translatestate":
             line("accessibility trusted=\(Highlight.trusted) · on this Mac: \(translateOnDevice.isEmpty ? "none" : translateOnDevice.joined(separator: ", ")) · Claude key saved=\(ClaudeKey.exists) · panel visible=\(translatePanel.isVisible) phase=\(translatePanel.model.phase)")
         case "translaterender" where devBuild:
@@ -3632,8 +3653,11 @@ extension AppController {
             if let dir = ProcessInfo.processInfo.environment["VOID_DASH_DIR"] {
                 let m = translatePanel.model
                 m.styleID = style.id
+                m.offered = [TranslateTarget(id: "es"), TranslateTarget(id: "ja")] + TranslateTarget.byName.filter { !["es", "ja"].contains($0.id) }
+                m.recentCount = 2
                 let looks: [(String, TranslateModel.Phase)] = [
                     ("waiting", .waiting),
+                    ("choose", .choose),
                     ("done", .done(.translated("Where is the train station? I need to be there before six, and I don't know the way.", from: "es", by: .apple))),
                     ("into", .done(.translated("मैं कल सुबह आऊँगा, तुम चिंता मत करो।", from: "en", by: .apple, into: "hi"))),
                     ("access", .done(.failed(L("To read what you highlight, Void needs Accessibility: turn Void on in System Settings → Privacy & Security → Accessibility, then press the shortcut again. After Void is updated you may need to switch it off and on again."))))]
@@ -4312,9 +4336,22 @@ if args.contains("--test-translate") {
           (intoBody["system"] as? String)?.contains("Hindi, written in English letters") == true
           && (TranslateAPI.body("hello")["system"] as? String)?.contains("into English") == true)
     let sd = UserDefaults(suiteName: "void.test.translate.\(UUID().uuidString)")!
-    check("English is left as it is to start with; a choice is kept; \"\" leaves English as it is",
-          TranslateTarget.saved(sd) == nil && { sd.set("hi", forKey: TranslateTarget.key); return TranslateTarget.saved(sd)?.id == "hi" }() && { sd.set("ml-Latn", forKey: TranslateTarget.key); return TranslateTarget.saved(sd)?.name == "Malayalam in English letters" }()
+    check("Void asks each time to start with; a choice is kept; \"\" leaves English as it is; \"ask\" asks again",
+          TranslateTarget.asksEachTime(sd) && TranslateTarget.saved(sd) == nil
+          && { sd.set("", forKey: TranslateTarget.key); return !TranslateTarget.asksEachTime(sd) && TranslateTarget.saved(sd) == nil }()
+          && { sd.set("ask", forKey: TranslateTarget.key); return TranslateTarget.asksEachTime(sd) && TranslateTarget.saved(sd) == nil }() && { sd.set("hi", forKey: TranslateTarget.key); return TranslateTarget.saved(sd)?.id == "hi" }() && { sd.set("ml-Latn", forKey: TranslateTarget.key); return TranslateTarget.saved(sd)?.name == "Malayalam in English letters" }()
           && { sd.set("", forKey: TranslateTarget.key); return TranslateTarget.saved(sd) == nil }())
+    let rd = UserDefaults(suiteName: "void.test.translate.recent.\(UUID().uuidString)")!
+    for id in ["ja", "es", "ja"] { TranslateTarget.remember(TranslateTarget(id: id), rd) }
+    check("the languages offered: your last picks first (newest first, no repeats), then the rest by name",
+          TranslateTarget.offered(rd).prefix(2).map(\.id) == ["ja", "es"] && TranslateTarget.offered(rd).count == TranslateTarget.ids.count
+          && TranslateTarget.byName.first?.id == "ar")
+    for id in ["fr", "de"] { TranslateTarget.remember(TranslateTarget(id: id), rd) }
+    check("only the last three picks are kept", TranslateTarget.recent(rd).map(\.id) == ["de", "fr", "ja"])
+    check("English is told apart from other languages and from Hindi typed in English letters",
+          Translator.isEnglish("I will come tomorrow morning, don't worry about it.")
+          && !Translator.isEnglish("Main kal subah aaunga, tum chinta mat karo yaar")
+          && !Translator.isEnglish("¿Dónde está la estación de tren? Necesito llegar antes de las seis."))
     check("Translate has a shortcut people can see: ⌃⌥T by default", ShortcutAction.translate.defaultCombo?.label == "⌃⌥T" && ShortcutAction.translate.defaultCombo?.problem == nil)
     print(fails == 0 ? "all passed" : "\(fails) failed")
     exit(fails == 0 ? 0 : 1)

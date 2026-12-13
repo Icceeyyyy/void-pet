@@ -49,7 +49,7 @@ struct DashState: Equatable {
     var translateTrusted = false
     var translateOnDevice: [String] = []
     /// The language your English goes into ("" leaves it as it is).
-    var translateInto = ""
+    var translateInto = "ask"
     /// Updates: this copy knows where Void's releases are; a check is running; the newer version, if any; the status line.
     var appVersion = ""
     var updatesReady = false
@@ -2659,14 +2659,15 @@ struct SettingsPage: View {
                 HStack(alignment: .center, spacing: 16) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Your English Into")
-                        Text("Highlight something you wrote in English and press the shortcut: it's shown in this language, with Replace to put it in place of what you wrote. Done on this Mac when it can; otherwise with your Claude key.")
+                        Text("Highlight something you wrote in English and press the shortcut: Void asks which language to put it into, or always uses the one you choose here. Replace puts it in place of what you wrote. Done on this Mac when it can; otherwise with your Claude key.")
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     Picker("Your English Into", selection: Binding(get: { s.translateInto }, set: { v in m.act { $0.dashSetTranslateInto(v) } })) {
+                        Text("Ask Me Each Time").tag(TranslateTarget.ask)
                         Text("Leave It as English").tag("")
                         Divider()
-                        ForEach(TranslateTarget.all, id: \.id) { t in Text(targetLabel(t, s)).tag(t.id) }
+                        ForEach(TranslateTarget.byName, id: \.id) { t in Text(targetLabel(t, s)).tag(t.id) }
                     }
                     .labelsHidden().fixedSize()
                 }

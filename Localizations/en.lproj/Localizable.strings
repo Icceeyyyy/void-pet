@@ -33,6 +33,7 @@
 "Apps that are open now, plus any you've ticked." = "Apps that are open now, plus any you've ticked.";
 "Archives" = "Archives";
 "Arrow keys pick a file, Space previews it, Return copies it, ⌘⌫ moves it to the Trash." = "Arrow keys pick a file, Space previews it, Return copies it, ⌘⌫ moves it to the Trash.";
+"Ask Me Each Time" = "Ask Me Each Time";
 "Ask it to do things: “remind me at 5 to call mom”, “let's focus for 25 minutes”, “make it snow”." = "Ask it to do things: “remind me at 5 to call mom”, “let's focus for 25 minutes”, “make it snow”.";
 "Audio" = "Audio";
 "Auto" = "Auto";
@@ -151,10 +152,10 @@
 "Hides while a video or a game fills the screen." = "Hides while a video or a game fills the screen.";
 "Hides while a video or game fills the screen, and comes back when you leave it. Other full-screen apps still get a peek." = "Hides while a video or game fills the screen, and comes back when you leave it. Other full-screen apps still get a peek.";
 "Highlight some text in any app. It's translated into English when you let go. Esc cancels." = "Highlight some text in any app. It's translated into English when you let go. Esc cancels.";
-"Highlight something you wrote in English and press the shortcut: it's shown in this language, with Replace to put it in place of what you wrote. Done on this Mac when it can; otherwise with your Claude key." = "Highlight something you wrote in English and press the shortcut: it's shown in this language, with Replace to put it in place of what you wrote. Done on this Mac when it can; otherwise with your Claude key.";
+"Highlight something you wrote in English and press the shortcut: Void asks which language to put it into, or always uses the one you choose here. Replace puts it in place of what you wrote. Done on this Mac when it can; otherwise with your Claude key." = "Highlight something you wrote in English and press the shortcut: Void asks which language to put it into, or always uses the one you choose here. Replace puts it in place of what you wrote. Done on this Mac when it can; otherwise with your Claude key.";
 "Highlight text in any app and press it, or press it first and then highlight: it's shown in English beside the pointer." = "Highlight text in any app and press it, or press it first and then highlight: it's shown in English beside the pointer.";
 "Highlight text in any app and press it, or press it first and then highlight: it's shown in English." = "Highlight text in any app and press it, or press it first and then highlight: it's shown in English.";
-"Highlight your own English and press it: it's shown in the language you chose under Settings → Translate, with Replace to put it in place." = "Highlight your own English and press it: it's shown in the language you chose under Settings → Translate, with Replace to put it in place.";
+"Highlight your own English and press it: Void asks which language to put it into (your last picks come first), with Replace to put it in place. To always use one language, choose it under Settings → Translate." = "Highlight your own English and press it: Void asks which language to put it into (your last picks come first), with Replace to put it in place. To always use one language, choose it under Settings → Translate.";
 "History is off" = "History is off";
 "History is off, so nothing you copy is kept here." = "History is off, so nothing you copy is kept here.";
 "Hold ⌃ and drop files on Void (or choose Send Files…), then pick a Void nearby." = "Hold ⌃ and drop files on Void (or choose Send Files…), then pick a Void nearby.";
@@ -169,6 +170,7 @@
 "In the menu. Type, press Return, and Void answers in its bubble." = "In the menu. Type, press Return, and Void answers in its bubble.";
 "In this window" = "In this window";
 "Into %@" = "Into %@";
+"Into which language?" = "Into which language?";
 "Jot things down. Void pops up with a chime when a reminder is due." = "Jot things down. Void pops up with a chime when a reminder is due.";
 "Jumps onto windows, climbs their sides and hangs from their tops." = "Jumps onto windows, climbs their sides and hangs from their tops.";
 "Just keep a copy" = "Just keep a copy";
@@ -376,6 +378,7 @@
 "The tour is on" = "The tour is on";
 "These work from any app. Click one and press the keys: two of ⌃ ⌥ ⌘ with a key (⌃⌥ is the safest), or an F key. Esc stops, Delete clears." = "These work from any app. Click one and press the keys: two of ⌃ ⌥ ⌘ with a key (⌃⌥ is the safest), or an F key. Esc stops, Delete clears.";
 "They click Accept. The first time, both screens show a 4-digit code: if it matches, nobody is in between. After that the two Voids remember each other and skip the code." = "They click Accept. The first time, both screens show a 4-digit code: if it matches, nobody is in between. After that the two Voids remember each other and skip the code.";
+"This is English. Translate it into:" = "This is English. Translate it into:";
 "This is everything in the report: your setup, never your files, notes, clipboard or what you said to Void. Void sends nothing. Copy it, then paste it into a new GitHub issue and add what happened." = "This is everything in the report: your setup, never your files, notes, clipboard or what you said to Void. Void sends nothing. Copy it, then paste it into a new GitHub issue and add what happened.";
 "This window." = "This window.";
 "Three small things Void wants today. +10 XP each, and +15 more for all three." = "Three small things Void wants today. +10 XP each, and +15 more for all three.";
@@ -383,6 +386,7 @@
 "Tidy up" = "Tidy up";
 "Tidy up every day" = "Tidy up every day";
 "Tips" = "Tips";
+"To always use one language, choose it in Settings → Translate." = "To always use one language, choose it in Settings → Translate.";
 "To hide me, use my menu." = "To hide me, use my menu.";
 "To read what you highlight, Void needs Accessibility: turn Void on in System Settings → Privacy & Security → Accessibility, then press the shortcut again. After Void is updated you may need to switch it off and on again." = "To read what you highlight, Void needs Accessibility: turn Void on in System Settings → Privacy & Security → Accessibility, then press the shortcut again. After Void is updated you may need to switch it off and on again.";
 "Translate" = "Translate";

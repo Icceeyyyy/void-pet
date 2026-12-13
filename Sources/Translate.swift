@@ -108,10 +108,37 @@ struct TranslateTarget: Equatable {
     static func named(_ id: String?) -> TranslateTarget? { id.flatMap { ids.contains($0) ? TranslateTarget(id: $0) : nil } }
 
     static let key = "translateInto"
-    /// The one chosen in Settings. nil (and to start with): English is left as it is.
+    /// Saved when Void should ask which language each time (what nothing saved means too); "" leaves English as it is.
+    static let ask = "ask"
+    /// The one language chosen in Settings for all your English. nil: none (Void asks, or leaves English as it is).
     static func saved(_ d: UserDefaults = .standard) -> TranslateTarget? {
         guard let id = d.string(forKey: key) else { return nil }
         return named(id)
+    }
+    /// Void asks which language to put your English into, each time (the default).
+    static func asksEachTime(_ d: UserDefaults = .standard) -> Bool {
+        let v = d.string(forKey: key)
+        return v == nil || v == ask
+    }
+
+    /// Every language, by name (Arabic, Bengali, Chinese…).
+    static var byName: [TranslateTarget] {
+        all.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+    /// Languages you picked lately, newest first.
+    static let recentKey = "translateRecent"
+    static func recent(_ d: UserDefaults = .standard) -> [TranslateTarget] {
+        (d.stringArray(forKey: recentKey) ?? []).compactMap { named($0) }
+    }
+    /// Keeps the last three picks, so they come first next time.
+    static func remember(_ t: TranslateTarget, _ d: UserDefaults = .standard) {
+        let ids = [t.id] + (d.stringArray(forKey: recentKey) ?? []).filter { $0 != t.id }
+        d.set(Array(ids.prefix(3)), forKey: recentKey)
+    }
+    /// What Void offers when it asks: your recent picks, then every other language by name.
+    static func offered(_ d: UserDefaults = .standard) -> [TranslateTarget] {
+        let r = recent(d)
+        return r + byName.filter { !r.contains($0) }
     }
 }
 
@@ -199,6 +226,11 @@ enum Translator {
     /// translation, then Claude. `claudeKey` and `model` are only asked when needed.
     /// English goes into `target` when you've chosen one: Apple's translation when that pair is downloaded, then
     /// Claude; Hindi in English letters: Claude, then the model; Malayalam in English letters: only Claude.
+    /// Plain English (not another language, nor Hindi or Malayalam typed in English letters).
+    static func isEnglish(_ text: String) -> Bool {
+        TranslateText.romanized(text) == nil && TranslateText.language(of: text) == "en"
+    }
+
     static func plan(_ text: String, into target: TranslateTarget? = nil, claudeKey: () -> Bool, model: () -> Bool) -> Plan {
         let roman = TranslateText.romanized(text)
         let lang = TranslateText.language(of: text)
@@ -476,9 +508,14 @@ enum Highlight {
 // MARK: - The panel beside the pointer
 
 final class TranslateModel: ObservableObject {
-    enum Phase: Equatable { case waiting, working, done(Translator.Outcome) }
+    /// `choose`: the text is English and Void asks which language to put it into.
+    enum Phase: Equatable { case waiting, choose, working, done(Translator.Outcome) }
     @Published var phase: Phase = .waiting
     @Published var styleID = "frost"
+    /// The languages offered while choosing, recent picks first (`recentCount` of them).
+    @Published var offered: [TranslateTarget] = []
+    @Published var recentCount = 0
+    var onChoose: (TranslateTarget) -> Void = { _ in }
     var onCopy: (String) -> Void = { _ in }
     var onReplace: (String) -> Void = { _ in }
     var onClose: () -> Void = {}
@@ -499,6 +536,22 @@ struct TranslateView: View {
             case .waiting:
                 Text(L("Highlight some text in any app. It's translated into English when you let go. Esc cancels."))
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            case .choose:
+                Text(L("This is English. Translate it into:")).font(.callout).foregroundStyle(.secondary)
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], alignment: .leading, spacing: 6) {
+                        ForEach(Array(m.offered.enumerated()), id: \.element.id) { i, t in
+                            Button { m.onChoose(t) } label: {
+                                Text(t.name).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(LanguageButtonStyle(styleID: m.styleID, recent: i < m.recentCount))
+                        }
+                    }
+                    .padding(.vertical, 1)
+                }
+                .frame(height: min(196, CGFloat((m.offered.count + 1) / 2) * 30))
+                Text(L("To always use one language, choose it in Settings → Translate."))
+                    .font(.caption).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
             case .working:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -532,11 +585,29 @@ struct TranslateView: View {
     }
 
     private var title: String {
+        if m.phase == .choose { return L("Into which language?") }
         if case .done(.translated(_, let from, _, let into)) = m.phase {
             if let n = TranslateTarget.named(into)?.name { return String(format: L("Into %@"), n) }
             if let n = TranslateText.name(from) { return String(format: L("From %@"), n) }
         }
         return L("Translate")
+    }
+}
+
+/// A language to pick in the panel; the ones you picked lately stand out.
+struct LanguageButtonStyle: ButtonStyle {
+    let styleID: String
+    let recent: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(recent ? .semibold : .regular))
+            .foregroundStyle(recent ? Color.black.opacity(0.85) : Color.primary)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(recent ? Theme.accentBright(styleID).opacity(configuration.isPressed ? 0.75 : 1)
+                             : Color.primary.opacity(configuration.isPressed ? 0.16 : 0.07)))
+            .contentShape(Rectangle())
     }
 }
 
