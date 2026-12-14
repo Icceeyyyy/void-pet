@@ -49,9 +49,9 @@ struct GuideTopic: Identifiable {
                 ("Claude", "Sharper answers with your own API key, set under Behaviour → Talking. What you type goes to Anthropic."),
             ], page: .behaviour),
             GuideTopic(id: "translate", icon: "character.bubble", title: "Translate", lines: [
-                (s.shortcut(.translate) ?? "Translate…", "Highlight text in any app and press it, or press it first and then highlight: it's shown in English beside the pointer."),
+                (s.shortcut(.translate) ?? "Translate…", "Highlight text in any app and press it, or press it first and then highlight: it's shown in English beside the pointer, with Copy and Replace."),
                 (nil, "Translated on this Mac when it can: Apple's translation, or Apple Intelligence for text in English letters. Hindi or Malayalam typed in English letters, and anything else, go to Claude if you've added a key."),
-                (nil, "Highlight your own English and press it: Void asks which language to put it into (your last picks come first), with Replace to put it in place. To always use one language, choose it under Settings → Translate."),
+                (nil, "Highlight your own English and press it: Void asks which language to put it into (your recent picks are at the top), with Replace to put it in place. To always use one language, choose it under Settings → Translate."),
                 (nil, "Needs Accessibility to read what you highlight. Void asks the first time."),
             ], page: .settings),
             GuideTopic(id: "share", icon: "wifi", title: "Sharing over Wi-Fi", lines: [

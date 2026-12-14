@@ -23,6 +23,7 @@
 "All" = "All";
 "All 24 forms" = "All 24 forms";
 "All Options…" = "All Options…";
+"All languages" = "All languages";
 "All time" = "All time";
 "Also Add to Apple Reminders" = "Also Add to Apple Reminders";
 "Another app may use the same keys: pick different ones in Settings." = "Another app may use the same keys: pick different ones in Settings.";
@@ -153,9 +154,9 @@
 "Hides while a video or game fills the screen, and comes back when you leave it. Other full-screen apps still get a peek." = "Hides while a video or game fills the screen, and comes back when you leave it. Other full-screen apps still get a peek.";
 "Highlight some text in any app. It's translated into English when you let go. Esc cancels." = "Highlight some text in any app. It's translated into English when you let go. Esc cancels.";
 "Highlight something you wrote in English and press the shortcut: Void asks which language to put it into, or always uses the one you choose here. Replace puts it in place of what you wrote. Done on this Mac when it can; otherwise with your Claude key." = "Highlight something you wrote in English and press the shortcut: Void asks which language to put it into, or always uses the one you choose here. Replace puts it in place of what you wrote. Done on this Mac when it can; otherwise with your Claude key.";
-"Highlight text in any app and press it, or press it first and then highlight: it's shown in English beside the pointer." = "Highlight text in any app and press it, or press it first and then highlight: it's shown in English beside the pointer.";
+"Highlight text in any app and press it, or press it first and then highlight: it's shown in English beside the pointer, with Copy and Replace." = "Highlight text in any app and press it, or press it first and then highlight: it's shown in English beside the pointer, with Copy and Replace.";
 "Highlight text in any app and press it, or press it first and then highlight: it's shown in English." = "Highlight text in any app and press it, or press it first and then highlight: it's shown in English.";
-"Highlight your own English and press it: Void asks which language to put it into (your last picks come first), with Replace to put it in place. To always use one language, choose it under Settings → Translate." = "Highlight your own English and press it: Void asks which language to put it into (your last picks come first), with Replace to put it in place. To always use one language, choose it under Settings → Translate.";
+"Highlight your own English and press it: Void asks which language to put it into (your recent picks are at the top), with Replace to put it in place. To always use one language, choose it under Settings → Translate." = "Highlight your own English and press it: Void asks which language to put it into (your recent picks are at the top), with Replace to put it in place. To always use one language, choose it under Settings → Translate.";
 "History is off" = "History is off";
 "History is off, so nothing you copy is kept here." = "History is off, so nothing you copy is kept here.";
 "Hold ⌃ and drop files on Void (or choose Send Files…), then pick a Void nearby." = "Hold ⌃ and drop files on Void (or choose Send Files…), then pick a Void nearby.";
@@ -262,7 +263,7 @@
 "Privacy" = "Privacy";
 "Pulls the last kept file back out." = "Pulls the last kept file back out.";
 "Put Void to sleep" = "Put Void to sleep";
-"Put this in place of what you highlighted" = "Put this in place of what you highlighted";
+"Put this in place of what you highlighted, where you can type" = "Put this in place of what you highlighted, where you can type";
 "Puts every one of these files on the clipboard; then ⌘V pastes them all" = "Puts every one of these files on the clipboard; then ⌘V pastes them all";
 "Quick Look" = "Quick Look";
 "Quick actions" = "Quick actions";
@@ -272,6 +273,7 @@
 "Quit Void…" = "Quit Void…";
 "Rain" = "Rain";
 "Reacting to your Mac" = "Reacting to your Mac";
+"Recent" = "Recent";
 "Record Shortcut" = "Record Shortcut";
 "Redo" = "Redo";
 "Release Notes" = "Release Notes";

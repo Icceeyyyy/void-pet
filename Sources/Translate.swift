@@ -199,7 +199,7 @@ enum Translator {
     /// Apple's translation, Apple Intelligence's model (both on this Mac), or Claude.
     enum Engine: String, Equatable { case apple, appleModel, claude }
     enum Outcome: Equatable {
-        /// `into`: your English in another language (the panel offers Replace); nil for into English.
+        /// `into`: your English in another language (the panel's title says which); nil for into English.
         case translated(String, from: String?, by: Engine, into: String? = nil)
         case alreadyEnglish
         case failed(String)
@@ -539,17 +539,17 @@ struct TranslateView: View {
             case .choose:
                 Text(L("This is English. Translate it into:")).font(.callout).foregroundStyle(.secondary)
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], alignment: .leading, spacing: 6) {
-                        ForEach(Array(m.offered.enumerated()), id: \.element.id) { i, t in
-                            Button { m.onChoose(t) } label: {
-                                Text(t.name).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .buttonStyle(LanguageButtonStyle(styleID: m.styleID, recent: i < m.recentCount))
+                    VStack(alignment: .leading, spacing: 5) {
+                        if m.recentCount > 0 {
+                            Text(L("Recent")).font(.caption).foregroundStyle(.secondary)
+                            languageGrid(Array(m.offered.prefix(m.recentCount)))
+                            Text(L("All languages")).font(.caption).foregroundStyle(.secondary).padding(.top, 3)
                         }
+                        languageGrid(Array(m.offered.dropFirst(m.recentCount)))
                     }
                     .padding(.vertical, 1)
                 }
-                .frame(height: min(196, CGFloat((m.offered.count + 1) / 2) * 30))
+                .frame(height: chooserHeight)
                 Text(L("To always use one language, choose it in Settings → Translate."))
                     .font(.caption).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
             case .working:
@@ -557,7 +557,7 @@ struct TranslateView: View {
                     ProgressView().controlSize(.small)
                     Text(L("Translating…")).font(.callout).foregroundStyle(.secondary)
                 }
-            case .done(.translated(let t, _, let by, let into)):
+            case .done(.translated(let t, _, let by, _)):
                 ScrollView {
                     Text(t).font(.body).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -566,9 +566,7 @@ struct TranslateView: View {
                 HStack(spacing: 8) {
                     Text(by == .claude ? L("By Claude") : L("On this Mac")).font(.caption).foregroundStyle(.tertiary)
                     Spacer(minLength: 0)
-                    if into != nil {
-                        Button(L("Replace")) { m.onReplace(t) }.help(L("Put this in place of what you highlighted"))
-                    }
+                    Button(L("Replace")) { m.onReplace(t) }.help(L("Put this in place of what you highlighted, where you can type"))
                     Button(L("Copy")) { m.onCopy(t) }.buttonStyle(AccentButtonStyle(styleID: m.styleID))
                 }
             case .done(.alreadyEnglish):
@@ -584,6 +582,25 @@ struct TranslateView: View {
         .tint(Theme.accent(m.styleID))
     }
 
+    /// Two languages to a row; they all look alike, recent ones included, so none seems already chosen.
+    private func languageGrid(_ list: [TranslateTarget]) -> some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], alignment: .leading, spacing: 6) {
+            ForEach(list, id: \.id) { t in
+                Button { m.onChoose(t) } label: {
+                    Text(t.name).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(LanguageButtonStyle(styleID: m.styleID))
+            }
+        }
+    }
+
+    private var chooserHeight: CGFloat {
+        let rows = { (n: Int) in CGFloat((n + 1) / 2) * 30 }
+        let recent = min(m.recentCount, m.offered.count)
+        let full = recent > 0 ? rows(recent) + rows(m.offered.count - recent) + 44 : rows(m.offered.count)
+        return min(212, full)
+    }
+
     private var title: String {
         if m.phase == .choose { return L("Into which language?") }
         if case .done(.translated(_, let from, _, let into)) = m.phase {
@@ -594,19 +611,17 @@ struct TranslateView: View {
     }
 }
 
-/// A language to pick in the panel; the ones you picked lately stand out.
+/// A language to pick in the panel. Pressing one fills it with Void's colour for a moment.
 struct LanguageButtonStyle: ButtonStyle {
     let styleID: String
-    let recent: Bool
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.callout.weight(recent ? .semibold : .regular))
-            .foregroundStyle(recent ? Color.black.opacity(0.85) : Color.primary)
+            .font(.callout)
+            .foregroundStyle(configuration.isPressed ? Color.black.opacity(0.85) : Color.primary)
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
             .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(recent ? Theme.accentBright(styleID).opacity(configuration.isPressed ? 0.75 : 1)
-                             : Color.primary.opacity(configuration.isPressed ? 0.16 : 0.07)))
+                .fill(configuration.isPressed ? Theme.accentBright(styleID).opacity(0.9) : Color.primary.opacity(0.07)))
             .contentShape(Rectangle())
     }
 }
